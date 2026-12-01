@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore and audit NuGet dependencies
+        run: dotnet restore backend-dotnet/TicketManager.sln -p:NuGetAudit=true -p:NuGetAuditLevel=high -p:WarningsAsErrors=NU1903%3BNU1904
+
+      - name: Run tests
+        run: dotnet test backend-dotnet/TicketManager.sln --no-restore
+
+      - name: Build
+        run: dotnet build backend-dotnet/TicketManager.sln --configuration Release --no-restore
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend-angular/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend-angular
+        run: npm ci
+
+      - name: Audit npm dependencies
+        working-directory: frontend-angular
+        run: npm audit --audit-level=high
+
+      - name: Run tests
+        working-directory: frontend-angular
+        run: npm test -- --watch=false
+
+      - name: Build
+        working-directory: frontend-angular
+        run: npm run build

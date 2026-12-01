@@ -1,0 +1,506 @@
+@if (view() === 'auth')
+{
+  <main class="auth-layout">
+    <section class="auth-intro">
+      <a class="brand" href="/" aria-label="Accueil Ticket Manager">
+        <span class="brand-mark">TM</span>
+        <span>Ticket Manager</span>
+      </a>
+      <div class="intro-copy">
+        <p class="eyebrow">Opérations de support</p>
+        <h1>Gardez chaque demande en mouvement.</h1>
+        <p class="intro-note">Une file claire pour le travail qui compte aujourd’hui.</p>
+      </div>
+      <div class="intro-footer"><span>ESPACE</span><span>01 / 01</span></div>
+    </section>
+
+    <section class="auth-content" aria-labelledby="auth-title">
+      <div class="auth-panel">
+        <p class="eyebrow">{{ authMode() === 'login' ? 'Bon retour' : 'Nouveau compte' }}</p>
+        <h2 id="auth-title">{{ authMode() === 'login' ? 'Connexion' : 'Créer un compte' }}</h2>
+        <p class="auth-hint">{{ authMode() === 'login' ? 'Saisissez vos identifiants pour continuer.' : 'Rejoignez la file de support de votre équipe.' }}</p>
+
+        @if (errorMessage())
+        {
+          <p class="notice notice-error" role="alert">{{ errorMessage() }}</p>
+        }
+        <form class="auth-form" (ngSubmit)="submitAuth()">
+          @if (authMode() === 'register')
+          {
+            <label class="field">
+              <span>Nom</span>
+              <input name="username" [(ngModel)]="authUsername" autocomplete="username" minlength="3" maxlength="50" required />
+            </label>
+          }
+          <label class="field">
+            <span>Email</span>
+            <input name="email" [(ngModel)]="authEmail" type="email" autocomplete="email" maxlength="255" required />
+          </label>
+          <label class="field">
+            <span>Mot de passe</span>
+            <input name="password" [(ngModel)]="authPassword" type="password" [attr.autocomplete]="authMode() === 'login' ? 'current-password' : 'new-password'" [attr.aria-describedby]="authMode() === 'register' ? 'password-hint' : null" minlength="8" required />
+            @if (authMode() === 'register')
+            {
+              <small id="password-hint">Au moins 8 caractères, une majuscule et un chiffre.</small>
+            }
+          </label>
+          <button class="button button-primary auth-submit" type="submit" [disabled]="isBusy()">
+            {{ isBusy() ? 'Veuillez patienter…' : authMode() === 'login' ? 'Connexion' : 'Créer un compte' }}
+          </button>
+        </form>
+
+        <p class="auth-switch">
+          {{ authMode() === 'login' ? 'Pas encore de compte ?' : 'Déjà un compte ?' }}
+          <button type="button" (click)="authMode.set(authMode() === 'login' ? 'register' : 'login'); errorMessage.set('')">
+            {{ authMode() === 'login' ? 'Créer un compte' : 'Se connecter' }}
+          </button>
+        </p>
+      </div>
+      <p class="auth-footnote">Ticket Manager <span>·</span> Support interne</p>
+    </section>
+  </main>
+}
+@else
+{
+  <div class="app-frame">
+    <aside class="sidebar">
+      <a class="brand" href="/tickets" (click)="$event.preventDefault(); showTickets()">
+        <span class="brand-mark">TM</span>
+        <span>Ticket Manager</span>
+      </a>
+
+      <div class="workspace-label">ESPACE <span>01</span></div>
+      <nav class="primary-nav" aria-label="Espace de travail">
+        <button type="button" [class.active]="view() === 'tickets' || view() === 'detail'" (click)="showTickets()">
+          <span class="nav-symbol">▤</span><span>File des tickets</span><span class="nav-count">{{ tickets().length }}</span>
+        </button>
+        @if (isAdmin())
+        {
+          <button type="button" [class.active]="view() === 'admin'" (click)="showAdmin()">
+            <span class="nav-symbol">⌘</span><span>Administration</span>
+          </button>
+          <button type="button" [class.active]="view() === 'deleted'" (click)="showDeletedTickets()">
+            <span class="nav-symbol">▧</span><span>Tickets supprimés</span>
+          </button>
+        }
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="team-chip"><span class="team-dot"></span><span>Équipe support</span><span class="online-dot"></span></div>
+        <div class="profile-row">
+          <span class="avatar">{{ currentUser()?.username?.slice(0, 1)?.toUpperCase() }}</span>
+          <span class="profile-copy"><strong>{{ currentUser()?.username }}</strong><small>{{ roleLabel(currentUser()!.role) }}</small></span>
+          <button class="text-action" type="button" (click)="logout()">Déconnexion</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>Espace</span><span class="crumb-separator">/</span><strong>{{ view() === 'admin' ? 'Administration' : view() === 'deleted' ? 'Tickets supprimés' : view() === 'detail' ? 'Détail du ticket' : 'File des tickets' }}</strong></div>
+        <div class="topbar-actions">
+          <div class="topbar-meta"><span class="live-indicator"></span> Tous les systèmes opérationnels</div>
+          <div class="notification-menu">
+            <button class="notification-toggle" type="button" [attr.aria-expanded]="showNotifications()" (click)="toggleNotifications()">
+              <span class="notification-symbol" aria-hidden="true">◉</span><span>Alertes</span>
+              @if (unreadNotificationCount() > 0) { <span class="notification-count">{{ unreadNotificationCount() }}</span> }
+            </button>
+            @if (showNotifications())
+            {
+              <section class="notification-panel" aria-label="Notifications">
+                <div class="notification-panel-heading"><strong>Notifications</strong><span>{{ unreadNotificationCount() }} non lue(s)</span></div>
+                @if (notifications().length === 0)
+                {
+                  <p class="notification-empty">Aucune notification.</p>
+                }
+                @else
+                {
+                  <div class="notification-list">
+                    @for (notification of notifications(); track notification.id)
+                    {
+                      <article class="notification-item" [class.unread]="notification.read_at === null">
+                        <button class="notification-open" type="button" (click)="openNotification(notification)">
+                          <strong>{{ notification.title }}</strong><span>{{ notification.message }}</span><small>{{ notification.created_at | date:'short' }}</small>
+                          @if (notification.ticket_deleted) { <span>Ticket supprimé</span> }
+                        </button>
+                        @if (notification.read_at === null)
+                        {
+                          <button class="notification-read" type="button" (click)="markNotificationRead(notification)">Marquer comme lue</button>
+                        }
+                      </article>
+                    }
+                  </div>
+                }
+              </section>
+            }
+          </div>
+          <button class="mobile-signout" type="button" (click)="logout()">Déconnexion</button>
+        </div>
+      </header>
+
+      @if (errorMessage())
+      {
+        <div class="notice notice-error page-notice" role="alert">
+          <span>{{ errorMessage() }}</span>
+          <button type="button" aria-label="Fermer le message" (click)="errorMessage.set('')">Fermer</button>
+        </div>
+      }
+
+      @if (view() === 'tickets')
+      {
+        <section class="content-shell">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">SUPPORT / VUE D’ENSEMBLE</p>
+              <h1>File des tickets</h1>
+              <p class="page-description">Examinez, assignez et faites avancer les demandes.</p>
+            </div>
+            <div class="queue-summary"><strong>{{ filteredTickets().length }}</strong><span>tickets visibles</span></div>
+          </div>
+
+          <div class="summary-strip" aria-label="Totaux par statut">
+            <div><span class="summary-mark mark-open"></span><span>À traiter</span><strong>{{ openCount() }}</strong></div>
+            <div><span class="summary-mark mark-progress"></span><span>En cours</span><strong>{{ progressCount() }}</strong></div>
+            <div><span class="summary-mark mark-closed"></span><span>Fermés</span><strong>{{ closedCount() }}</strong></div>
+          </div>
+
+          <section class="create-section" aria-labelledby="create-title">
+            <div class="section-title">
+              <div><p class="eyebrow">NOUVELLE DEMANDE</p><h2 id="create-title">Créer un ticket</h2></div>
+              <span class="required-note">Le titre est obligatoire</span>
+            </div>
+            <form class="create-form" (ngSubmit)="createTicket()">
+              <label class="field field-title"><span>Titre</span><input name="newTitle" [(ngModel)]="newTitle" maxlength="120" placeholder="Décrivez brièvement le problème" required /></label>
+              <label class="field field-description"><span>Description</span><input name="newDescription" [(ngModel)]="newDescription" maxlength="1000" placeholder="Ajoutez du contexte pour l’équipe" /></label>
+              <label class="field field-priority"><span>Priorité</span>
+                <select name="newPriority" [(ngModel)]="newPriority"><option value="low">Basse</option><option value="medium">Moyenne</option><option value="high">Haute</option></select>
+              </label>
+              @if (canWorkflow())
+              {
+                <label class="field field-assignee"><span>Assigner à</span>
+                  <select name="newAssignee" [(ngModel)]="newAssignee"><option value="">Non assigné</option>@for (user of users(); track user.id) { <option [value]="user.id">{{ user.username }}</option> }</select>
+                </label>
+              }
+              <div class="field field-screenshot">
+                <label for="newScreenshot"><span>Capture d’écran (facultatif)</span></label>
+                <input #screenshotInput id="newScreenshot" name="newScreenshot" type="file" accept="image/png,image/jpeg,image/gif,image/webp" (change)="onScreenshotSelected($event)" />
+                @if (screenshotError())
+                {
+                  <p class="notice notice-error" role="alert">{{ screenshotError() }}</p>
+                }
+                @if (screenshotPreview(); as preview)
+                {
+                  <div class="screenshot-preview">
+                    <img [src]="preview" alt="Aperçu de la capture d’écran" />
+                    <button class="button button-quiet" type="button" (click)="clearScreenshot(screenshotInput)">Retirer la capture</button>
+                  </div>
+                }
+              </div>
+              <button class="button button-primary create-button" type="submit">Créer le ticket <span aria-hidden="true">+</span></button>
+            </form>
+          </section>
+
+          <section class="queue-section" aria-labelledby="queue-title">
+            <div class="section-title queue-title-row">
+              <div><p class="eyebrow">FILE EN DIRECT</p><h2 id="queue-title">{{ canWorkflow() && assignmentFilter() === 'mine' ? 'Mes demandes assignées' : 'Tous les tickets' }} <span class="heading-count">{{ filteredTickets().length }}</span></h2></div>
+              <label class="search-field"><span class="visually-hidden">Rechercher des tickets</span><span class="search-symbol" aria-hidden="true">⌕</span><input type="search" [ngModel]="searchTerm()" (ngModelChange)="setSearch($event)" name="searchTerm" placeholder="Rechercher des tickets" /></label>
+            </div>
+
+            <div class="filter-bar">
+              <div class="status-tabs" role="group" aria-label="Filtrer par statut">
+                <button type="button" [class.selected]="statusFilter() === 'all'" [attr.aria-pressed]="statusFilter() === 'all'" (click)="setStatusFilter('all')">Tous</button>
+                <button type="button" [class.selected]="statusFilter() === 'open'" [attr.aria-pressed]="statusFilter() === 'open'" (click)="setStatusFilter('open')">À traiter</button>
+                <button type="button" [class.selected]="statusFilter() === 'progress'" [attr.aria-pressed]="statusFilter() === 'progress'" (click)="setStatusFilter('progress')">En cours</button>
+                <button type="button" [class.selected]="statusFilter() === 'closed'" [attr.aria-pressed]="statusFilter() === 'closed'" (click)="setStatusFilter('closed')">Fermés</button>
+              </div>
+              @if (canWorkflow())
+              {
+                <div class="status-tabs" role="group" aria-label="Filtrer par assignation">
+                  <button type="button" [class.selected]="assignmentFilter() === 'all'" [attr.aria-pressed]="assignmentFilter() === 'all'" (click)="setAssignmentFilter('all')">Toutes les demandes</button>
+                  <button type="button" [class.selected]="assignmentFilter() === 'mine'" [attr.aria-pressed]="assignmentFilter() === 'mine'" (click)="setAssignmentFilter('mine')">Assignées à moi</button>
+                </div>
+              }
+              <label class="priority-select"><span>Priorité</span>
+                <select name="priorityFilter" [ngModel]="priorityFilter()" (ngModelChange)="setPriorityFilter($event)">
+                  <option value="all">Toutes les priorités</option><option value="low">Basse</option><option value="medium">Moyenne</option><option value="high">Haute</option>
+                </select>
+              </label>
+            </div>
+
+            @if (isLoading())
+            {
+              <div class="empty-state" role="status">Chargement des tickets…</div>
+            }
+            @else if (pagedTickets().length === 0)
+            {
+              <div class="empty-state"><span class="empty-symbol">—</span><strong>{{ tickets().length === 0 ? 'Aucun ticket' : 'Aucun ticket correspondant' }}</strong><span>{{ tickets().length === 0 ? 'Créez la première demande ci-dessus.' : 'Essayez de modifier votre recherche ou vos filtres.' }}</span></div>
+            }
+            @else
+            {
+              <div class="ticket-list">
+                @for (ticket of pagedTickets(); track ticket.id)
+                {
+                  <article class="ticket-row">
+                    @if (editingId() === ticket.id && canEdit(ticket))
+                    {
+                      <form class="edit-form" (ngSubmit)="saveEdit(ticket.id)">
+                        <div class="edit-fields">
+                          @if (canManage(ticket))
+                          {
+                            <label class="field"><span>Titre</span><input name="editTitle-{{ticket.id}}" [(ngModel)]="editDraft.title" maxlength="120" required /></label>
+                            <label class="field"><span>Description</span><input name="editDescription-{{ticket.id}}" [(ngModel)]="editDraft.description" maxlength="1000" /></label>
+                          }
+                          @if (canWorkflow())
+                          {
+                            <label class="field"><span>Statut</span><select name="editStatus-{{ticket.id}}" [(ngModel)]="editDraft.status"><option value="open">À traiter</option><option value="progress">En cours</option><option value="closed">Fermé</option></select></label>
+                          }
+                          <label class="field"><span>Priorité</span><select name="editPriority-{{ticket.id}}" [(ngModel)]="editDraft.priority"><option value="low">Basse</option><option value="medium">Moyenne</option><option value="high">Haute</option></select></label>
+                          @if (canWorkflow())
+                          {
+                            <label class="field"><span>Assigné à</span><select name="editUser-{{ticket.id}}" [(ngModel)]="editDraft.userId"><option value="">Non assigné</option>@if (ticket.user_id !== null && !isListedUser(ticket.user_id)) { <option [value]="ticket.user_id" disabled>{{ ticket.assigned_username ?? 'Utilisateur indisponible' }} (non assignable)</option> }@for (user of users(); track user.id) { <option [value]="user.id">{{ user.username }}</option> }</select></label>
+                          }
+                          <div class="field field-screenshot">
+                            <label for="editScreenshot-{{ticket.id}}"><span>Capture d’écran (PNG, JPEG, GIF ou WebP, 2 Mo maximum)</span></label>
+                            <input #editScreenshotInput id="editScreenshot-{{ticket.id}}" type="file" accept="image/png,image/jpeg,image/gif,image/webp" (change)="onEditScreenshotSelected($event)" />
+                            @if (editScreenshotError())
+                            {
+                              <p class="notice notice-error" role="alert">{{ editScreenshotError() }}</p>
+                              <button class="button button-quiet" type="button" (click)="clearEditScreenshot(editScreenshotInput)">Annuler la sélection</button>
+                            }
+                            @if (editScreenshotPreview(); as preview)
+                            {
+                              <div class="screenshot-preview"><img [src]="preview" alt="Aperçu de la nouvelle capture d’écran" /><button class="button button-quiet" type="button" (click)="clearEditScreenshot(editScreenshotInput)">Annuler la sélection</button></div>
+                            }
+                            @if (ticket.has_screenshot)
+                            {
+                              @if (removeEditScreenshot)
+                              {
+                                <span>La capture actuelle sera supprimée.</span>
+                                <button class="button button-quiet" type="button" (click)="removeEditScreenshot = false">Conserver la capture actuelle</button>
+                              }
+                              @else
+                              {
+                                <button class="button button-quiet" type="button" (click)="clearEditScreenshot(editScreenshotInput); removeEditScreenshot = true">Supprimer la capture actuelle</button>
+                              }
+                            }
+                          </div>
+                        </div>
+                        @if (editError())
+                        {
+                          <p class="notice notice-error" role="alert">{{ editError() }}</p>
+                        }
+                        <div class="row-actions"><button class="button button-quiet" type="button" (click)="cancelEdit()">Annuler</button><button class="button button-primary" type="submit">Enregistrer</button></div>
+                      </form>
+                    }
+                    @else
+                    {
+                      <div class="ticket-main">
+                        <div class="ticket-title-line"><span class="ticket-id">#{{ ticket.id }}</span><button class="ticket-title" type="button" (click)="openDetails(ticket)">{{ ticket.title }}</button></div>
+                        <p class="ticket-description">{{ ticket.description || 'Aucune description.' }}</p>
+                        <div class="ticket-byline"><span>Assigné à <strong>{{ ticket.assigned_username ?? 'Non assigné' }}</strong></span><span>Créé par <strong>{{ ticket.creator_username ?? 'Ticket historique' }}</strong></span></div>
+                        @if (ticket.triage_state === 'completed')
+                        {
+                          <div class="triage-preview" [class]="'triage-preview urgency-' + ticket.ai_urgency">
+                            <span class="triage-label">Suggestion IA</span><strong>urgence {{ urgencyLabel(ticket.ai_urgency) }} · priorité {{ priorityLabel(ticket.ai_suggested_priority) }}</strong><span>{{ (ticket.ai_confidence ?? 0) * 100 | number:'1.0-0' }}% de confiance</span>
+                          </div>
+                        }
+                        @else
+                        {
+                          <div class="triage-unavailable">Tri IA {{ triageStateLabel(ticket.triage_state) }}</div>
+                        }
+                      </div>
+                      <div class="ticket-status-cell"><span class="status-pill" [class]="'status-pill status-' + ticket.status">{{ statusLabel(ticket.status) }}</span><span class="priority-label" [class]="'priority-label priority-' + ticket.priority"><i></i>{{ priorityLabel(ticket.priority) }}</span></div>
+                      <div class="ticket-actions">
+                        <button class="button button-quiet" type="button" (click)="openDetails(ticket)">Détails</button>
+                        @if (canEdit(ticket))
+                        {
+                          <button class="button button-quiet" type="button" (click)="beginEdit(ticket)">Modifier</button>
+                        }
+                        @if (canChangeStatus(ticket))
+                        {
+                          <button class="button button-quiet" type="button" (click)="toggleStatus(ticket)">{{ ticket.status === 'open' ? 'Démarrer' : 'Remettre en traitement' }}</button>
+                          @if (ticket.status !== 'closed')
+                          {
+                            <button class="button button-quiet" type="button" (click)="updateTicket(ticket.id, { status: 'closed' })">Fermer</button>
+                          }
+                        }
+                        @if (canDelete(ticket))
+                        {
+                          <button class="button button-danger" type="button" (click)="deleteTicket(ticket)">Supprimer</button>
+                        }
+                      </div>
+                    }
+                  </article>
+                }
+              </div>
+              <nav class="pagination" aria-label="Pages de tickets">
+                <span>Page {{ page() }} sur {{ pageCount() }}</span>
+                <div class="page-buttons">
+                  <button class="button button-quiet" type="button" [disabled]="page() === 1" (click)="page.set(page() - 1)">Précédent</button>
+                  @for (pageNumber of pageNumbers(); track pageNumber)
+                  {
+                    <button class="page-number" type="button" [class.selected]="pageNumber === page()" [attr.aria-current]="pageNumber === page() ? 'page' : null" (click)="page.set(pageNumber)">{{ pageNumber }}</button>
+                  }
+                  <button class="button button-quiet" type="button" [disabled]="page() === pageCount()" (click)="page.set(page() + 1)">Suivant</button>
+                </div>
+              </nav>
+            }
+          </section>
+        </section>
+      }
+      @else if (view() === 'detail')
+      {
+        <section class="content-shell detail-view">
+          @if (selectedTicket(); as ticket)
+          {
+            <button class="back-link" type="button" (click)="ticket.deleted_at ? showDeletedTickets() : showTickets()"><span aria-hidden="true">←</span> {{ ticket.deleted_at ? 'Retour aux tickets supprimés' : 'Retour à la file' }}</button>
+            <p class="eyebrow">TICKET / #{{ ticket.id }}</p>
+            <div class="detail-heading"><div><h1>{{ ticket.title }}</h1><p class="page-description">{{ ticket.description || 'Aucune description.' }}</p></div><div class="ticket-status-cell"><span class="status-pill" [class]="'status-pill status-' + ticket.status">{{ statusLabel(ticket.status) }}</span><span class="priority-label" [class]="'priority-label priority-' + ticket.priority"><i></i>{{ priorityLabel(ticket.priority) }}</span></div></div>
+            <dl class="detail-grid">
+              <div><dt>Créé par</dt><dd>{{ ticket.creator_username ?? 'Inconnu (ticket historique)' }}</dd></div>
+              <div><dt>Assigné à</dt><dd>{{ ticket.assigned_username ?? 'Non assigné' }}</dd></div>
+              <div><dt>Création</dt><dd>{{ ticket.created_at | date:'medium' }}</dd></div>
+              <div><dt>Dernière mise à jour</dt><dd>{{ ticket.updated_at | date:'medium' }}</dd></div>
+              @if (ticket.deleted_at)
+              {
+                <div><dt>Supprimé par</dt><dd>{{ ticket.deleted_by_username ?? 'Inconnu' }}</dd></div>
+                <div><dt>Suppression</dt><dd>{{ ticket.deleted_at | date:'medium' }}</dd></div>
+              }
+            </dl>
+            @if (detailScreenshotUrl(); as screenshot)
+            {
+              <section class="triage-detail" aria-labelledby="screenshot-title">
+                <p class="eyebrow">PIÈCE JOINTE</p>
+                <h2 id="screenshot-title">Capture d’écran</h2>
+                <img class="screenshot-full" [src]="screenshot" alt="Capture d’écran du ticket" />
+              </section>
+            }
+            <section class="triage-detail" aria-labelledby="triage-title">
+              <p class="eyebrow">ANALYSE IA</p>
+              <h2 id="triage-title">Suggestion de tri</h2>
+              @if (ticket.triage_state === 'completed')
+              {
+                <div class="triage-detail-result" [class]="'triage-detail-result urgency-' + ticket.ai_urgency">
+                  <strong>Urgence {{ urgencyLabel(ticket.ai_urgency) }} · priorité suggérée {{ priorityLabel(ticket.ai_suggested_priority) }}</strong>
+                  <span>{{ ticket.ai_category }} · {{ (ticket.ai_confidence ?? 0) * 100 | number:'1.0-0' }}% de confiance</span>
+                  <p>{{ ticket.ai_rationale }}</p>
+                </div>
+              }
+              @else
+              {
+                <p class="triage-unavailable">Classification {{ triageStateLabel(ticket.triage_state) }}. Le ticket reste disponible pour un examen manuel.</p>
+              }
+            </section>
+            @if (isAdmin())
+            {
+              <section class="triage-detail" aria-labelledby="history-title">
+                <p class="eyebrow">ADMINISTRATION</p>
+                <h2 id="history-title">Historique du ticket</h2>
+                @if (historyLoading())
+                {
+                  <p>Chargement de l’historique…</p>
+                }
+                @else if (historyError())
+                {
+                  <p class="notice notice-error" role="alert">{{ historyError() }}</p>
+                }
+                @else if (ticketHistory().length === 0)
+                {
+                  <p>Aucun historique. Les modifications antérieures à l’activation de l’historique sont indisponibles.</p>
+                }
+                @else if (visibleTicketHistory().length === 0)
+                {
+                  <p>Aucune modification à afficher.</p>
+                }
+                @else
+                {
+                  <ol class="history-list">
+                    @for (entry of visibleTicketHistory(); track entry.id)
+                    {
+                      <li>
+                        <strong>{{ actionLabel(entry.action) }} · {{ entry.actor_username ?? (entry.actor_id === null ? 'Système' : 'Utilisateur inconnu') }}</strong>
+                        <span>{{ entry.occurred_at | date:'medium' }}</span>
+                        <ul>
+                          @for (change of entry.visibleChanges; track change[0])
+                          {
+                            <li><strong>{{ change[0] }}</strong>: {{ change[1].old | json }} → {{ change[1].new | json }}</li>
+                          }
+                        </ul>
+                      </li>
+                    }
+                  </ol>
+                }
+              </section>
+            }
+            @if (canEdit(ticket))
+            {
+              <div class="detail-actions"><button class="button button-primary" type="button" (click)="beginEdit(ticket); showTickets()">Modifier le ticket</button>@if (canDelete(ticket)) { <button class="button button-danger" type="button" (click)="deleteTicket(ticket)">Supprimer le ticket</button> }</div>
+            }
+          }
+          @else
+          {
+            <div class="empty-state"><strong>Ticket introuvable</strong><button class="button button-primary" type="button" (click)="showTickets()">Retour à la file</button></div>
+          }
+        </section>
+      }
+      @else if (view() === 'deleted' && isAdmin())
+      {
+        <section class="content-shell admin-view">
+          <div class="page-heading"><div><p class="eyebrow">ESPACE / ARCHIVES</p><h1>Tickets supprimés</h1><p class="page-description">Historique en lecture seule des tickets retirés de la file.</p></div><button class="button button-quiet" type="button" (click)="showTickets()">Retour à la file</button></div>
+          @if (isLoading())
+          {
+            <div class="empty-state" role="status">Chargement des tickets supprimés…</div>
+          }
+          @else if (deletedTickets().length === 0)
+          {
+            <div class="empty-state"><strong>Aucun ticket supprimé</strong></div>
+          }
+          @else
+          {
+            <div class="admin-table-wrap">
+              <table class="admin-table deleted-table">
+                <thead><tr><th>Ticket</th><th>Description</th><th>Statut</th><th>Priorité</th><th>Créé par</th><th>Assigné à</th><th>Supprimé par</th><th>Supprimé le</th></tr></thead>
+                <tbody>
+                  @for (ticket of deletedTickets(); track ticket.id)
+                  {
+                    <tr><td><button class="ticket-title" type="button" (click)="openDetails(ticket)">#{{ ticket.id }} {{ ticket.title }}</button></td><td>{{ ticket.description || 'Aucune description.' }}</td><td>{{ statusLabel(ticket.status) }}</td><td>{{ priorityLabel(ticket.priority) }}</td><td>{{ ticket.creator_username ?? 'Inconnu' }}</td><td>{{ ticket.assigned_username ?? 'Non assigné' }}</td><td>{{ ticket.deleted_by_username ?? 'Inconnu' }}</td><td>{{ ticket.deleted_at | date:'medium' }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+      @else if (view() === 'admin' && isAdmin())
+      {
+        <section class="content-shell admin-view">
+          <div class="page-heading"><div><p class="eyebrow">ESPACE / ADMINISTRATION</p><h1>Vue de l’équipe</h1><p class="page-description">Activité des comptes et propriété des tickets.</p></div><button class="button button-quiet" type="button" (click)="showTickets()">Retour à la file</button></div>
+          <div class="summary-strip admin-summary"><div><span>Tous les tickets</span><strong>{{ tickets().length }}</strong></div><div><span>À traiter</span><strong>{{ openCount() }}</strong></div><div><span>En cours</span><strong>{{ progressCount() }}</strong></div><div><span>Fermés</span><strong>{{ closedCount() }}</strong></div></div>
+          <div class="section-title"><div><p class="eyebrow">MEMBRES</p><h2>Utilisateurs inscrits <span class="heading-count">{{ adminUsers().length }}</span></h2></div></div>
+          <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Utilisateur</th><th>Email</th><th>Rôle</th><th>Tickets créés</th><th>Inscription</th><th>Actions</th></tr></thead><tbody>
+            @for (user of adminUsers(); track user.id)
+            {
+              <tr><td><strong>{{ user.username }}</strong></td><td>{{ user.email }}</td><td>@if (user.id !== currentUser()?.id) { <select class="role-select" [attr.aria-label]="'Rôle de ' + user.username" [ngModel]="user.role" (ngModelChange)="changeRole(user, $event)" [name]="'role-' + user.id" [disabled]="isBusy()"><option value="user">Utilisateur</option><option value="dev">Développeur</option><option value="admin">Administrateur</option></select> } @else { <span class="role-pill">{{ roleLabel(user.role) }}</span> }</td><td>{{ user.ticket_count }}</td><td>{{ user.created_at | date:'mediumDate' }}</td><td>@if (user.id !== currentUser()?.id) { <button class="button button-danger" type="button" [disabled]="isBusy()" (click)="deleteUser(user)">Supprimer l’utilisateur</button> }</td></tr>
+            }
+          </tbody></table></div>
+        </section>
+      }
+    </main>
+  </div>
+}
+<dialog #confirmationDialog class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-subject confirm-message" (close)="onConfirmationClosed()" (keydown.escape)="cancelConfirmation($event)">
+  <div class="confirm-accent" [class.confirm-accent-danger]="confirmation()?.destructive"></div>
+  <div class="confirm-content">
+    <div class="confirm-header">
+      <span class="confirm-icon" [class.confirm-icon-danger]="confirmation()?.destructive" aria-hidden="true">{{ confirmation()?.destructive ? '!' : '✓' }}</span>
+      <p class="eyebrow">CONFIRMATION</p>
+    </div>
+    <h2 id="confirm-title">{{ confirmation()?.title }}</h2>
+    <p id="confirm-subject" class="confirm-subject">{{ confirmation()?.subject }}</p>
+    <p id="confirm-message" class="confirm-message">{{ confirmation()?.message }}</p>
+    <form method="dialog" class="confirm-actions">
+      <button class="button button-quiet" value="cancel" autofocus>Annuler</button>
+      <button class="button" [class.button-primary]="!confirmation()?.destructive" [class.confirm-delete]="confirmation()?.destructive" value="confirm">{{ confirmation()?.confirmLabel }}</button>
+    </form>
+  </div>
+</dialog>

@@ -1,0 +1,62 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-ticket_manager}
+      POSTGRES_USER: ${PGUSER:-ticket_manager_app}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in backend/.env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data_dotnet:/var/lib/postgresql/data
+      - ./backend/00-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./backend/phase6-users.sql:/docker-entrypoint-initdb.d/02-users.sql:ro
+      - ./backend/phase7-ownership.sql:/docker-entrypoint-initdb.d/03-ownership.sql:ro
+      - ./backend/phase8-admin.sql:/docker-entrypoint-initdb.d/04-admin.sql:ro
+      - ./backend/phase9-ticket-triage.sql:/docker-entrypoint-initdb.d/05-ticket-triage.sql:ro
+      - ./backend/phase10-ticket-notifications.sql:/docker-entrypoint-initdb.d/06-ticket-notifications.sql:ro
+      - ./backend/phase11-deleted-tickets.sql:/docker-entrypoint-initdb.d/07-deleted-tickets.sql:ro
+      - ./backend/phase12-deleted-user-history.sql:/docker-entrypoint-initdb.d/08-deleted-user-history.sql:ro
+      - ./backend/phase13-ticket-history.sql:/docker-entrypoint-initdb.d/09-ticket-history.sql:ro
+      - ./backend/phase14-dev-role-screenshots.sql:/docker-entrypoint-initdb.d/10-dev-role-screenshots.sql:ro
+      - ./backend/phase15-edit-screenshots.sql:/docker-entrypoint-initdb.d/11-edit-screenshots.sql:ro
+    ports:
+      - "127.0.0.1:5433:5432"
+
+  api:
+    build:
+      context: ./backend-dotnet
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_HTTP_PORTS: 8080
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-ticket_manager}
+      PGUSER: ${PGUSER:-ticket_manager_app}
+      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in backend/.env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in backend/.env}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-flash-lite-latest}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}
+      FRONTEND_ORIGIN: http://localhost:4200
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5077:8080"
+
+  frontend:
+    build:
+      context: ./frontend-angular
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:4200:80"
+
+volumes:
+  postgres_data_dotnet:

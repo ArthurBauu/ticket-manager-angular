@@ -1,0 +1,20 @@
+# Environment and local secrets
+.env
+.env.*
+!backend/.env.example
+backend/.env
+
+# .NET build outputs
+**/bin/
+**/obj/
+
+# Angular and npm outputs
+node_modules/
+dist/
+.angular/
+out-tsc/
+coverage/
+
+# Editor and OS files
+.vscode/settings.json
+.DS_Store

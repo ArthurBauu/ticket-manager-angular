@@ -1,0 +1,19 @@
+BEGIN;
+
+CREATE TABLE users (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE tickets
+  ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+
+CREATE INDEX tickets_user_id_idx ON tickets(user_id);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users TO ticket_manager_app;
+GRANT USAGE, SELECT ON SEQUENCE users_id_seq TO ticket_manager_app;
+
+COMMIT;
