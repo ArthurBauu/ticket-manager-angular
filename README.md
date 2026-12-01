@@ -136,4 +136,4 @@ Le workflow GitHub Actions `.github/workflows/ci.yml` exécute ces tests et buil
 
 ## Git
 
-Ce dossier contient son propre dépôt Git, sans remote configuré. Il est donc indépendant du dépôt `Ticket_Manager` d’origine. Ajouter une nouvelle URL `origin` avant tout push.
+Ce dossier contient son propre dépôt Git, indépendant du dépôt `Ticket_Manager` d’origine.
