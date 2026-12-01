@@ -128,11 +128,13 @@ Un administrateur peut supprimer un autre compte depuis « Administration » apr
 ```sh
 dotnet test backend-dotnet/TicketManager.sln
 cd frontend-angular
+npm run lint
+npm run typecheck
 npm test -- --watch=false
 npm run build
 ```
 
-Le workflow GitHub Actions `.github/workflows/ci.yml` exécute ces tests et builds sur chaque push et pull request. Il vérifie aussi les dépendances npm et NuGet et échoue en présence de vulnérabilités de sévérité élevée ou critique.
+Le workflow GitHub Actions `.github/workflows/ci.yml` exécute le lint, la vérification TypeScript, les tests et les builds sur chaque push et pull request. Il vérifie aussi les dépendances npm et NuGet et échoue en présence de vulnérabilités de sévérité élevée ou critique.
 
 ## Git
 

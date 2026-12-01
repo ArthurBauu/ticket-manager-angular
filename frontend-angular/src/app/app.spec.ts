@@ -469,7 +469,7 @@ describe('App', () => {
     expect(dialog.textContent).toContain('seul un administrateur pourra le modifier, le remettre en traitement ou le supprimer');
     expect(dialog.textContent).toContain('#12 · Issue');
     expect(update).not.toHaveBeenCalled();
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    dialog.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }));
     await cancelled;
     expect(app.editingId()).toBe(ticket.id);
 

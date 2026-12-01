@@ -488,7 +488,7 @@
     </main>
   </div>
 }
-<dialog #confirmationDialog class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-subject confirm-message" (close)="onConfirmationClosed()" (keydown.escape)="cancelConfirmation($event)">
+<dialog #confirmationDialog class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-subject confirm-message" (close)="onConfirmationClosed()" (cancel)="cancelConfirmation($event)">
   <div class="confirm-accent" [class.confirm-accent-danger]="confirmation()?.destructive"></div>
   <div class="confirm-content">
     <div class="confirm-header">
