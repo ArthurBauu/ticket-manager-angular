@@ -2,6 +2,7 @@ using TicketManager.Application.Abstractions;
 
 namespace TicketManager.Infrastructure.Security;
 
+// Adaptateur sortant : hachage et vérification des mots de passe avec BCrypt.
 public sealed class PasswordHasher : IPasswordHasher
 {
     public string Hash(string password)

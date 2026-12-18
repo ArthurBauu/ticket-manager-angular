@@ -303,6 +303,8 @@ static int GetUserId(ClaimsPrincipal principal)
         : throw new AppException(401, "Jeton invalide ou expiré");
 }
 
+
+// Structure ligne 408 
 static void ValidateTicketFields(Dictionary<string, JsonElement>? additionalData, bool allowScreenshot = false)
 {
     var errors = additionalData?

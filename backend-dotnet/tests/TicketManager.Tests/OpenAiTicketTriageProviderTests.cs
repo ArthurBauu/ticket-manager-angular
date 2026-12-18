@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using TicketManager.Domain.Tickets;
@@ -34,6 +35,44 @@ public sealed class OpenAiCompatibleTicketTriageProviderTests
         Assert.Equal(TicketUrgency.Critical, result.Urgency);
         Assert.Equal("availability", result.Category);
         Assert.Equal(0.91m, result.Confidence);
+    }
+
+    [Fact]
+    public async Task SendsTicketTextAndConfidenceInstructions()
+    {
+        var handler = new StubHandler(async (request, cancellationToken) =>
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var messages = body.RootElement.GetProperty("messages");
+            var prompt = messages[0].GetProperty("content").GetString();
+            Assert.NotNull(prompt);
+            Assert.Contains("ticket's title and description", prompt);
+            Assert.Contains("information is missing, vague", prompt);
+            Assert.Contains("do not infer", prompt);
+            Assert.Contains("severity of the issue as confidence", prompt);
+            Assert.Contains("understandable and informative", prompt);
+            Assert.Contains("random characters or unintelligible", prompt);
+            Assert.Contains("use very low confidence (0 to 0.2)", prompt);
+            Assert.Contains("do not claim to verify whether the reported facts are true", prompt);
+
+            using var ticket = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+            Assert.Equal("Connexion impossible", ticket.RootElement.GetProperty("title").GetString());
+            Assert.Equal("Un compte concerné", ticket.RootElement.GetProperty("description").GetString());
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"choices":[{"message":{"content":"{\"suggestedPriority\":\"medium\",\"urgency\":\"normal\",\"category\":\"Compte\",\"rationale\":\"Un compte est concerné.\",\"confidence\":0.72}"}}]}""",
+                    Encoding.UTF8,
+                    "application/json"),
+            };
+        });
+        var provider = CreateProvider(handler, "test-key");
+
+        var result = await provider.ClassifyAsync("Connexion impossible", "Un compte concerné", CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(0.72m, result.Confidence);
     }
 
     // Simule un JSON incomplet et vérifie que le tri est déclaré indisponible plutôt que de lever une erreur.

@@ -152,6 +152,7 @@ public sealed class TicketRepository(TicketManagerDbContext dbContext) : ITicket
     }
 }
 
+// Adaptateur sortant : accès aux utilisateurs en base de données.
 public sealed class UserRepository(TicketManagerDbContext dbContext) : IUserRepository
 {
     public Task<User?> FindByIdAsync(int id, CancellationToken cancellationToken)

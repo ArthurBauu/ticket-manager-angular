@@ -25,6 +25,8 @@ public interface ITicketRepository
     Task<IReadOnlyList<TicketHistoryEntry>?> ListHistoryAsync(int ticketId, CancellationToken cancellationToken);
 }
 
+// ici on a les ports sortants (les constrat d'interface des abstraction)
+
 public interface IUserRepository
 {
     Task<User?> FindByIdAsync(int id, CancellationToken cancellationToken);

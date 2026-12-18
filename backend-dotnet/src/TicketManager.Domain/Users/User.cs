@@ -1,5 +1,8 @@
 namespace TicketManager.Domain.Users;
 
+// ici on a les regles du domain pour les users
+
+
 public sealed class User
 {
     private User()

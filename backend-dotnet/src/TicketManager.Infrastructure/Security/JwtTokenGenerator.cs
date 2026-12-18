@@ -8,6 +8,7 @@ using TicketManager.Domain.Users;
 
 namespace TicketManager.Infrastructure.Security;
 
+// Adaptateur sortant : création de jetons JWT pour les utilisateurs.
 public sealed class JwtTokenGenerator : ITokenGenerator
 {
     private readonly SigningCredentials credentials;

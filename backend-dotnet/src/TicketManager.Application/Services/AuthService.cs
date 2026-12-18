@@ -44,7 +44,7 @@ public sealed partial class AuthService(
         }
 
         var user = User.Create(username, email, passwordHasher.Hash(command.Password!));
-        user = await users.AddAsync(user, cancellationToken);
+        user = await users.AddAsync(user, cancellationToken); // Enregistrement du User crée dans la base de donnée
         return CreateResult(user);
     }
 

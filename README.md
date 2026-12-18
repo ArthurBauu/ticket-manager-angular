@@ -73,6 +73,41 @@ docker compose --env-file backend/.env up -d --build
 
 Adapter l'utilisateur et le nom de la base si nécessaire. Les tickets supprimés avant cette migration ne peuvent pas être récupérés par celle-ci.
 
+### Consulter la base de données
+
+Depuis la racine du projet, connecte-toi à PostgreSQL avec le conteneur `db` démarré :
+
+```sh
+docker compose --env-file backend/.env exec db psql -U ticket_manager_app -d ticket_manager
+```
+
+Adapte l'utilisateur et le nom de la base si tu as modifié les valeurs par défaut dans `backend/.env`.
+
+Dans `psql`, affiche les tables :
+
+```text
+\dt
+```
+
+Pour consulter les dix premiers tickets :
+
+```sql
+SELECT id, title, status, priority, user_id
+FROM tickets
+ORDER BY id
+LIMIT 10;
+```
+
+Pour afficher les résultats verticalement, active ou désactive le mode étendu avec `\x`. Si `--More--` apparaît, appuie sur `q` pour revenir à l'invite.
+
+Pour quitter `psql` :
+
+```text
+\q
+```
+
+### Comptes et rôles
+
 À l'inscription, le mot de passe doit contenir au moins 8 caractères, dont une majuscule et un chiffre. Cette règle ne bloque pas la connexion des comptes existants.
 
 Crée un compte dans l’application pour pouvoir enregistrer et modifier des tickets. Pour le promouvoir administrateur, lance la commande depuis la racine de `Ticket_Manager_Angular_DotNet` :
@@ -113,7 +148,7 @@ npm start -- --port 4200
 
 Le front local appelle l’API sur `http://localhost:5077`, configurée dans `frontend-angular/src/app/core/api.config.ts`.
 
-Une notification est créée seulement si le fournisseur classe le ticket `critical` avec une confiance d’au moins `0.85`. À la création, elle est adressée aux administrateurs et à la personne assignée. À chaque nouvelle assignation, la notification de la personne assignée apparaît comme non lue, y compris si elle s'assigne elle-même le ticket. Elle disparaît de sa liste lorsqu'elle est désassignée, mais reste en base ; les administrateurs conservent leurs alertes générales. Un changement sans nouvelle assignation ne réactive pas la notification. La liste est actualisée toutes les 10 secondes pendant la session.
+La confiance est une estimation de l'IA sur la mesure dans laquelle le titre et la description justifient sa classification (priorité, urgence et catégorie), pas une probabilité mesurée. Une notification est créée seulement si le fournisseur classe le ticket `critical` avec une confiance d’au moins `0.85` : une demande critique trop vague peut donc ne pas déclencher d'alerte. À la création, elle est adressée aux administrateurs et à la personne assignée. À chaque nouvelle assignation, la notification de la personne assignée apparaît comme non lue, y compris si elle s'assigne elle-même le ticket. Elle disparaît de sa liste lorsqu'elle est désassignée, mais reste en base ; les administrateurs conservent leurs alertes générales. Un changement sans nouvelle assignation ne réactive pas la notification. La liste est actualisée toutes les 10 secondes pendant la session.
 
 La fermeture d'un ticket nécessite une confirmation : seul un administrateur peut ensuite le modifier, le remettre en traitement ou le supprimer. Le créateur peut supprimer son propre ticket tant qu'il n'est pas fermé.
 

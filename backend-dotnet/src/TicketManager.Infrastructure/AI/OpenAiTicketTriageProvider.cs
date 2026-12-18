@@ -22,7 +22,17 @@ public sealed class OpenAiCompatibleTicketTriageProvider(
         urgency: normal, high, or critical;
         category: a short category label, at most 80 characters;
         rationale: a concise explanation based only on the ticket, at most 500 characters;
-        confidence: a number from 0 to 1.
+        confidence: a number from 0 to 1 expressing how confidently the ticket's title and description
+        support your suggested priority, urgency, and category. Use a higher value when the stated facts
+        clearly support the classification, and a lower value when information is missing, vague,
+        ambiguous, or contradictory. Base this estimate only on the supplied ticket text; do not infer
+        missing facts or treat the severity of the issue as confidence. This is your estimate, not a
+        measured probability.
+        Assess how understandable and informative the title and description are, and how reliably their
+        details support the classification; do not claim to verify whether the reported facts are true.
+        If the text is random characters or unintelligible and does not describe an identifiable issue,
+        use very low confidence (0 to 0.2), explain that the information is insufficient, and do not
+        interpret the absence of understandable details as evidence of low severity.
         Use critical only for a severe service outage, security incident, or equivalent immediate impact.
         Do not invent facts that are absent from the ticket.
         Write category and rationale in French.
